@@ -1,0 +1,1066 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+
+
+```{r}
+data <- read.csv("C:/Users/MichelJungen/FHNW/GDV/Final_data.csv")
+```
+
+
+```{r}
+colnames(data)
+```
+
+```{r}
+# Convert Experience Level to numeric
+data$Experience_Level_num <- as.numeric(as.character(data$Experience_Level))
+
+# Floor to reduce 1.01–1.99 → 1, 2.01–2.99 → 2, etc.
+data$Experience_Level_clean <- floor(data$Experience_Level_num)
+
+# Convert to factor with labels
+data$Experience_Level_clean <- factor(
+  data$Experience_Level_clean,
+  levels = c(1, 2, 3),
+  labels = c("Beginner", "Intermediate", "Advanced")
+)
+```
+
+```{r}
+data_clean <- subset(data, !is.na(Experience_Level_clean))
+```
+
+```{r}
+data_clean <- droplevels(data_clean)
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(data_clean, aes(x = Experience_Level_clean, y = BMI, fill = Experience_Level_clean)) +
+  geom_boxplot(alpha = 0.75, outlier.alpha = 0.4) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title = "BMI Comparison Across Experience Levels",
+    subtitle = "Distribution of BMI by training experience (Beginner – Intermediate – Advanced)",
+    x = "Experience Level",
+    y = "BMI",
+    fill = "Level"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+
+
+
+
+
+
+```{r}
+# Select variables for correlation
+corr_vars <- data_clean[, c(
+    "Age",
+    "Weight..kg.",
+    "Height..m.",
+    "BMI",
+    "Fat_Percentage",
+    "Avg_BPM",
+    "Max_BPM",
+    "Resting_BPM",
+    "Session_Duration..hours.",
+    "Calories_Burned",
+    "pct_maxHR",
+    "pct_HRR",
+    "lean_mass_kg",
+    "expected_burn",
+    "cal_balance"
+)]
+
+```
+
+```{r}
+corr_vars <- data.frame(lapply(corr_vars, function(x) as.numeric(as.character(x))))
+```
+
+```{r}
+corr_vars <- na.omit(corr_vars)
+```
+
+```{r}
+cor_matrix <- cor(corr_vars, use = "complete.obs")
+```
+
+```{r}
+library(reshape2)
+library(ggplot2)
+
+melted_corr <- melt(cor_matrix)
+
+ggplot(melted_corr, aes(Var1, Var2, fill = value)) +
+  geom_tile(color = "white") +
+  
+  # Zahlen in die Tiles schreiben
+  geom_text(aes(label = round(value, 2)), size = 3) +
+  
+  scale_fill_gradient2(
+    low = "#2166AC",   # blue
+    mid = "white",
+    high = "#B2182B",  # red
+    midpoint = 0,
+    limit = c(-1, 1),
+    name = "Correlation"
+  ) +
+  labs(
+    title = "Correlation Matrix: Key Factors Influencing Calories Burned",
+    subtitle = "Strong positive correlations highlight main drivers of energy expenditure",
+    x = "",
+    y = ""
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.title = element_text(size = 16, face = "bold"),
+    plot.subtitle = element_text(size = 12),
+    panel.grid = element_blank()
+  )
+
+  )
+```
+
+
+```{r}
+ggplot(melted_corr_cal, aes(Var1, Var2, fill = value)) +
+  geom_tile(color = "white", height = 0.8) +
+  
+  geom_text(
+    aes(label = round(value, 2)),
+    size = 3
+  ) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#B2182B",
+    midpoint = 0,
+    limits = c(-1, 1),
+    name = "Correlation"
+  ) +
+  labs(
+    title = "Correlations with Calories Burned",
+    subtitle = "Focus on variables most strongly associated with energy expenditure",
+    x = "",
+    y = ""
+  ) +
+  coord_fixed(ratio = 0.4) +   # 🔑 macht den Plot schmaler
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.text.x = element_text(size = 11),
+    axis.text.y = element_text(size = 11),
+    plot.title = element_text(face = "bold"),
+    panel.grid = element_blank()
+  )
+
+
+```
+
+
+
+
+```{r}
+library(ggplot2)
+
+ggplot(data_clean, aes(x = Session_Duration..hours., 
+                       y = Calories_Burned,
+                       color = Avg_BPM)) +
+  geom_point(alpha = 0.5, size = 2) +
+  geom_smooth(method = "lm", se = FALSE, color = "black") +
+  scale_color_gradient(low = "#56B1F7", high = "#CA0020") +
+  labs(
+    title = "Calories Burned as a Function of Training Duration",
+    subtitle = "Color indicates average heart rate (Avg BPM)",
+    x = "Training Duration (hours)",
+    y = "Calories Burned",
+    color = "Avg BPM"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "right"
+  )
+```
+
+
+
+
+
+
+
+
+
+```{r}
+library(ggplot2)
+
+ggplot(data, aes(x = Experience_Level_clean, y = Resting_BPM, color = Experience_Level_clean)) +
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.4) +
+  scale_color_brewer(palette = "Set2") +
+  labs(
+    title = "Resting Heart Rate Across Experience Levels",
+    x = "Experience Level",
+    y = "Resting Heart Rate (BPM)",
+    color = "Level"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    legend.position = "bottom"
+  )
+
+```
+
+
+
+```{r}
+# Create age bins
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = c(18, 25, 35, 45, 55, 65),
+  labels = c("18–25", "26–35", "36–45", "46–55", "56–65"),
+  right = FALSE
+)
+
+plot_data <- data_clean[, c("Age_group", "Gender", "BMI")]
+plot_data <- na.omit(plot_data)
+
+
+library(dplyr)
+
+summary_data <- plot_data %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    se_BMI = sd(BMI) / sqrt(n()),
+    .groups = "drop"
+  )
+
+library(ggplot2)
+
+ggplot(summary_data, aes(x = Age_group, y = mean_BMI, fill = Gender)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8)) +
+  geom_errorbar(
+    aes(ymin = mean_BMI - se_BMI, ymax = mean_BMI + se_BMI),
+    width = 0.2,
+    position = position_dodge(width = 0.8)
+  ) +
+  scale_fill_brewer(palette = "Set1") +
+  labs(
+    title = "Average BMI Across Age Groups by Gender",
+    subtitle = "Bars show mean BMI; error bars indicate standard error",
+    x = "Age Group",
+    y = "Mean BMI",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+```{r}
+ggplot(data_clean, aes(x = Age, y = BMI, color = Gender)) +
+  geom_point(alpha = 0.3, size = 1) +
+  geom_smooth(method = "loess", se = TRUE) +
+  labs(
+    title = "BMI Across Age by Gender",
+    subtitle = "Smoothed trends without age binning",
+    x = "Age",
+    y = "BMI",
+    color = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom"
+  )
+
+```
+
+
+```{r}
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = seq(18, 65, by = 5),
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+library(dplyr)
+
+summary_age <- data_clean %>%
+  filter(Gender %in% c("Male", "Female")) %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    .groups = "drop"
+  )
+
+summary_age <- summary_age %>%
+  mutate(
+    mean_BMI_signed = ifelse(Gender == "Male", -mean_BMI, mean_BMI)
+  )
+
+library(ggplot2)
+
+ggplot(summary_age, aes(
+  x = Age_group,
+  y = mean_BMI_signed,
+  fill = Gender
+)) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  scale_y_continuous(labels = abs) +
+  labs(
+    title = "Average BMI by Age Group and Gender",
+    subtitle = "Mirrored bar chart using 5-year age groups",
+    x = "Age Group",
+    y = "Mean BMI",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.title = element_text(face = "bold", size = 16),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+
+
+```
+
+
+
+
+```{r}
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = seq(18, 65, by = 5),
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+library(dplyr)
+
+summary_age <- data_clean %>%
+  filter(Gender %in% c("Male", "Female")) %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    .groups = "drop"
+  )
+
+summary_age <- summary_age %>%
+  mutate(
+    mean_BMI_signed = ifelse(Gender == "Male", -mean_BMI, mean_BMI)
+  )
+
+library(ggplot2)
+
+x_breaks <- seq(-40, 40, by = 5)
+
+ggplot(summary_age, aes(
+  x = mean_BMI_signed,
+  y = Age_group,
+  fill = Gender
+)) +
+  geom_col(height = 0.8) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  scale_x_continuous(
+    breaks = x_breaks,
+    labels = abs
+  ) +
+  labs(
+    title = "Average BMI by Age Group and Gender",
+    subtitle = "Horizontal mirrored bar chart (men left, women right)",
+    x = "Mean BMI",
+    y = "Age Group",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+
+
+```{r}
+# Falls noch nicht vorhanden
+data_clean <- data_clean %>%
+  filter(!is.na(Experience_Level_clean))
+
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = seq(18, 65, by = 5),
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+library(dplyr)
+
+summary_age <- data_clean %>%
+  filter(Gender %in% c("Male", "Female")) %>%
+  group_by(Experience_Level_clean, Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    .groups = "drop"
+  )
+
+summary_age <- summary_age %>%
+  mutate(
+    mean_BMI_signed = ifelse(Gender == "Male", -mean_BMI, mean_BMI)
+  )
+
+library(ggplot2)
+
+ggplot(summary_age, aes(
+  x = mean_BMI_signed,
+  y = Age_group,
+  fill = Gender
+)) +
+  geom_col(height = 0.8) +
+  facet_wrap(~ Experience_Level_clean) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  scale_x_continuous(
+    labels = abs
+  ) +
+  labs(
+    title = "Average BMI by Age Group, Gender, and Experience Level",
+    subtitle = "Horizontal mirrored bar charts by experience level",
+    x = "Mean BMI",
+    y = "Age Group",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold")
+  )
+
+
+
+```
+
+
+```{r}
+summary_age <- summary_age %>%
+  mutate(
+    label_pos = ifelse(
+      Gender == "Male",
+      mean_BMI_signed - 1.5,  # etwas weiter nach links
+      mean_BMI_signed + 1.5   # etwas weiter nach rechts
+    ),
+    label_text = round(mean_BMI, 1)
+  )
+
+geom_text(
+  aes(
+    x = label_pos,
+    label = label_text,
+  ),
+  size = 2,
+  color = "black"
+)
+
+
+library(dplyr)
+library(ggplot2)
+
+# Age groups
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = seq(18, 65, by = 5),
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+# Aggregation
+summary_age <- data_clean %>%
+  filter(Gender %in% c("Male", "Female")) %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    mean_BMI_signed = ifelse(Gender == "Male", -mean_BMI, mean_BMI),
+    label_pos = ifelse(
+      Gender == "Male",
+      mean_BMI_signed - 0.9,
+      mean_BMI_signed + 0.9
+    ),
+    label_text = round(mean_BMI, 1)
+  )
+
+# Axis breaks
+x_breaks <- seq(-40, 40, by = 5)
+
+# Plot
+ggplot(summary_age, aes(
+  x = mean_BMI_signed,
+  y = Age_group,
+  fill = Gender
+)) +
+  geom_col(width = 0.8) +
+  geom_text(
+    aes(x = label_pos, label = label_text),
+    size = 2.5
+  ) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  scale_x_continuous(
+    breaks = x_breaks,
+    labels = abs
+  ) +
+  labs(
+    title = "Average BMI by Age Group and Gender",
+    subtitle = "Horizontal mirrored bar chart with mean BMI labels",
+    x = "Mean BMI",
+    y = "Age Group",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+```{r}
+# Falls noch nicht vorhanden
+data_clean <- data_clean %>%
+  filter(!is.na(Experience_Level_clean))
+
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = seq(18, 65, by = 5),
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+library(dplyr)
+
+summary_age <- data_clean %>%
+  filter(Gender %in% c("Male", "Female")) %>%
+  group_by(Experience_Level_clean, Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    .groups = "drop"
+  )
+
+summary_age <- summary_age %>%
+  mutate(
+    mean_BMI_signed = ifelse(Gender == "Male", -mean_BMI, mean_BMI)
+  )
+
+library(ggplot2)
+x_breaks <- seq(-40, 40, by = 5)
+
+ggplot(summary_age, aes(
+  x = mean_BMI_signed,
+  y = Age_group,
+  fill = Gender
+)) +
+  geom_col(height = 0.8) +
+  facet_wrap(~ Experience_Level_clean, ncol = 1) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  scale_x_continuous(
+    breaks = x_breaks,
+    labels = abs,
+    limits = c(-40, 40)
+  ) +
+  labs(
+    title = "Average BMI by Age Group, Gender, and Experience Level",
+    subtitle = "Horizontal mirrored bar charts by experience level",
+    x = "Mean BMI",
+    y = "Age Group",
+    fill = "Gender"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold")
+  )
+
+
+
+```
+
+
+
+```{r}
+# ------------------------------------------------
+# 1. Create 5-year age bins
+# ------------------------------------------------
+age_breaks <- seq(18, 65, by = 5)
+
+age_labels <- paste(
+  age_breaks[-length(age_breaks)],
+  age_breaks[-1] - 1,
+  sep = "–"
+)
+
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = age_breaks,
+  labels = age_labels,
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+# ------------------------------------------------
+# 2. Prepare data
+# ------------------------------------------------
+plot_data <- data_clean[, c("Age_group", "Gender", "BMI")]
+plot_data <- na.omit(plot_data)
+
+library(dplyr)
+
+summary_data <- plot_data %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    se_BMI   = sd(BMI) / sqrt(n()),
+    .groups  = "drop"
+  )
+
+# ------------------------------------------------
+# 3. Plot
+# ------------------------------------------------
+library(ggplot2)
+
+ggplot(summary_data, aes(
+  x = Age_group,
+  y = mean_BMI,
+  fill = Gender
+)) +
+  # Bars (no outlines)
+  geom_col(
+    position = position_dodge(width = 0.8)
+  ) +
+
+
+
+  # Mean value labels
+  geom_text(
+    aes(label = round(mean_BMI, 1)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.4,
+    size = 3
+  ) +
+
+  # Colors
+  scale_fill_brewer(palette = "Set1") +
+
+  # Labels
+  labs(
+    title = "Average BMI Across Age Groups by Gender",
+    subtitle = "Bars show mean BMI; error bars indicate standard error",
+    x = "Age Group",
+    y = "Mean BMI",
+    fill = "Gender"
+  ) +
+
+  # Theme
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+```{r}
+
+library(ggplot2)
+
+ggplot(data_clean, aes(
+  x = Session_Duration..hours.,
+  y = Calories_Burned
+)) +
+  geom_point(alpha = 0.4, size = 1.5) +
+  labs(
+    title = "Relationship Between Session Duration and Calories Burned",
+    subtitle = "Each point represents one workout session",
+    x = "Session Duration (hours)",
+    y = "Calories Burned"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(data_clean, aes(
+  x = Session_Duration..hours.,
+  y = Calories_Burned,
+  color = Workout_Type
+)) +
+  geom_point(alpha = 0.5, size = 1.8) +
+  geom_smooth(se = FALSE) +
+  labs(
+    title = "Session Duration and Calories Burned by Workout Type",
+    subtitle = "Longer sessions burn more calories, with differences by workout type",
+    x = "Session Duration (hours)",
+    y = "Calories Burned",
+    color = "Workout Type"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+
+```{r}
+
+library(ggplot2)
+
+ggplot(data_clean, aes(
+  x = Gender,
+  y = Avg_BPM,
+  fill = Gender
+)) +
+  geom_boxplot(alpha = 0.7, width = 0.6, outlier.alpha = 0.4) +
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  labs(
+    title = "Average Training Heart Rate by Gender",
+    subtitle = "Comparison of average BPM during workout sessions",
+    x = "Gender",
+    y = "Average Heart Rate (BPM)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+
+```{r}
+library(dplyr)
+
+summary_hr <- data_clean %>%
+  group_by(Gender) %>%
+  summarise(
+    min_hr    = min(Avg_BPM),
+    q1_hr     = quantile(Avg_BPM, 0.25),
+    median_hr = median(Avg_BPM),
+    q3_hr     = quantile(Avg_BPM, 0.75),
+    max_hr    = max(Avg_BPM),
+    mean_hr   = mean(Avg_BPM),
+    n         = n(),
+    .groups = "drop"
+  )
+
+library(ggplot2)
+
+y_offset <- 1.5  # Abstand zwischen Labels
+
+ggplot(data_clean, aes(
+  x = Gender,
+  y = Avg_BPM,
+  fill = Gender
+)) +
+  geom_boxplot(alpha = 0.6, width = 0.6, outlier.alpha = 0.3) +
+
+
+  # Min
+  geom_text(
+    data = summary_hr,
+    aes(x = Gender, y = min_hr, label = paste0("Min: ", round(min_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Q1
+  geom_text(
+    data = summary_hr,
+    aes(x = Gender, y = q1_hr, label = paste0("Q1: ", round(q1_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Median (Q2)
+  geom_text(
+    data = summary_hr,
+    aes(x = Gender, y = median_hr, label = paste0("Median: ", round(median_hr, 1))),
+    vjust = -1.3, size = 3.2
+  ) +
+
+  # Q3
+  geom_text(
+    data = summary_hr,
+    aes(x = Gender, y = q3_hr, label = paste0("Q3: ", round(q3_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # Max
+  geom_text(
+    data = summary_hr,
+    aes(x = Gender, y = max_hr, label = paste0("Max: ", round(max_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # n
+  geom_text(
+    data = summary_hr,
+    aes(
+      x = Gender,
+      y = max(data_clean$Avg_BPM) + 4,
+      label = paste0("n = ", n)
+    ),
+    size = 3.5
+  ) +
+
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  labs(
+    title = "Average Training Heart Rate by Gender",
+    subtitle = "Boxplots with full five-number summary and mean",
+    x = "Gender",
+    y = "Average Heart Rate (BPM)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+
+
+```{r}
+library(dplyr)
+
+data_hiit <- data_clean %>%
+  filter(Workout_Type == "HIIT")
+
+summary_hr_hiit <- data_hiit %>%
+  group_by(Gender) %>%
+  summarise(
+    min_hr    = min(Avg_BPM),
+    q1_hr     = quantile(Avg_BPM, 0.25),
+    median_hr = median(Avg_BPM),
+    q3_hr     = quantile(Avg_BPM, 0.75),
+    max_hr    = max(Avg_BPM),
+    mean_hr   = mean(Avg_BPM),
+    n         = n(),
+    .groups = "drop"
+  )
+
+
+library(ggplot2)
+
+ggplot(data_hiit, aes(
+  x = Gender,
+  y = Avg_BPM,
+  fill = Gender
+)) +
+  geom_boxplot(alpha = 0.6, width = 0.6, outlier.alpha = 0.3) +
+
+
+  # Min
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = min_hr, label = paste0("Min: ", round(min_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Q1
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = q1_hr, label = paste0("Q1: ", round(q1_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Median
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = median_hr, label = paste0("Median: ", round(median_hr, 1))),
+    vjust = -1.3, size = 3.2
+  ) +
+
+  # Q3
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = q3_hr, label = paste0("Q3: ", round(q3_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # Max
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = max_hr, label = paste0("Max: ", round(max_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # n
+  geom_text(
+    data = summary_hr_hiit,
+    aes(
+      x = Gender,
+      y = max(data_hiit$Avg_BPM) + 4,
+      label = paste0("trainings = ", n)
+    ),
+    hjust = 1.6,
+    size = 3.5
+  ) +
+
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#D7191C")
+  ) +
+  labs(
+    title = "Average Training Heart Rate by Gender (HIIT Only)",
+    subtitle = "Boxplots with full five-number summary and mean",
+    x = "Gender",
+    y = "Average Heart Rate (BPM)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+
+
+
+
+```{r}
+library(ggplot2)
+
+ggplot(data_clean, aes(
+  x = Workout_Type,
+  y = Avg_BPM,
+  fill = Workout_Type
+)) +
+  geom_boxplot(alpha = 0.7, width = 0.6, outlier.alpha = 0.4) +
+  labs(
+    title = "Average Training Heart Rate by Workout Type",
+    subtitle = "Comparison of average BPM across workout sessions",
+    x = "Workout Type",
+    y = "Average Heart Rate (BPM)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+
+```{r}
+ggplot(data_clean, aes(
+  x = Weight..kg.,
+  y = Calories_Burned
+)) +
+  geom_point(alpha = 0.4, size = 1.5) +
+  geom_smooth(method = "lm", se = TRUE, color = "black") +
+  labs(
+    title = "Relationship Between Body Weight and Calories Burned",
+    x = "Body Weight (kg)",
+    y = "Calories Burned per Session"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
