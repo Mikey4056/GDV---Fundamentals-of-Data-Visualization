@@ -1,0 +1,438 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+
+```{r}
+data <- read.csv("C:/Users/MichelJungen/FHNW/GDV/Final_data.csv")
+```
+
+
+```{r}
+colnames(data)
+```
+
+```{r}
+# Convert Experience Level to numeric
+data$Experience_Level_num <- as.numeric(as.character(data$Experience_Level))
+
+# Floor to reduce 1.01–1.99 → 1, 2.01–2.99 → 2, etc.
+data$Experience_Level_clean <- floor(data$Experience_Level_num)
+
+# Convert to factor with labels
+data$Experience_Level_clean <- factor(
+  data$Experience_Level_clean,
+  levels = c(1, 2, 3),
+  labels = c("Beginner", "Intermediate", "Advanced")
+)
+```
+
+```{r}
+data_clean <- subset(data, !is.na(Experience_Level_clean))
+```
+
+```{r}
+data_clean <- droplevels(data_clean)
+```
+
+
+```{r}
+# Select variables for correlation
+corr_vars <- data_clean[, c(
+    "Age",
+    "Weight..kg.",
+    "Height..m.",
+    "BMI",
+    "Fat_Percentage",
+    "Avg_BPM",
+    "Max_BPM",
+    "Resting_BPM",
+    "Session_Duration..hours.",
+    "Calories_Burned",
+    "pct_maxHR",
+    "pct_HRR",
+    "lean_mass_kg",
+    "expected_burn",
+    "cal_balance"
+)]
+
+```
+
+```{r}
+corr_vars <- data.frame(lapply(corr_vars, function(x) as.numeric(as.character(x))))
+```
+
+```{r}
+corr_vars <- na.omit(corr_vars)
+```
+
+```{r}
+cor_matrix <- cor(corr_vars, use = "complete.obs")
+```
+
+
+```{r}
+# ------------------------------------------------------------
+# 1. Auswahl der Variablen für die Korrelationsanalyse
+#    Es werden nur metrische Variablen berücksichtigt,
+#    die potenziell mit dem Kalorienverbrauch zusammenhängen.
+# ------------------------------------------------------------
+
+corr_vars <- data_clean[, c(
+  "Age",
+  "Weight..kg.",
+  "Height..m.",
+  "BMI",
+  "Fat_Percentage",
+  "Avg_BPM",
+  "Max_BPM",
+  "Resting_BPM",
+  "Session_Duration..hours.",
+  "Calories_Burned",
+  "pct_maxHR",
+  "pct_HRR",
+  "lean_mass_kg",
+  "expected_burn",
+  "cal_balance"
+)]
+
+
+
+# ------------------------------------------------------------
+# 2. Umwandlung aller Variablen in numerische Werte
+#    Wichtig, da cor() nur mit numerischen Datentypen arbeitet.
+#    as.character() verhindert Probleme mit Faktoren.
+# ------------------------------------------------------------
+
+corr_vars <- data.frame(
+  lapply(corr_vars, function(x) as.numeric(as.character(x)))
+)
+
+
+
+# ------------------------------------------------------------
+# 3. Entfernen aller Zeilen mit fehlenden Werten
+#    Damit wird sichergestellt, dass alle Korrelationen
+#    auf denselben vollständigen Beobachtungen beruhen.
+# ------------------------------------------------------------
+
+corr_vars <- na.omit(corr_vars)
+
+
+
+# ------------------------------------------------------------
+# 4. Berechnung der Korrelationsmatrix (Pearson-Korrelation)
+#    use = "complete.obs" ist eine zusätzliche Absicherung.
+# ------------------------------------------------------------
+
+cor_matrix <- cor(corr_vars, use = "complete.obs")
+
+
+
+# ------------------------------------------------------------
+# 5. Umwandlung der Korrelationsmatrix ins Long-Format
+#    Dieses Format ist notwendig für ggplot2.
+# ------------------------------------------------------------
+
+library(reshape2)
+
+melted_corr <- melt(cor_matrix)
+
+
+
+# ------------------------------------------------------------
+# 6. Filter auf Korrelationen mit "Calories_Burned"
+#    Selbstkorrelationen (r = 1) werden ausgeschlossen.
+# ------------------------------------------------------------
+
+melted_corr_cal <- subset(
+  melted_corr,
+  Var1 == "Calories_Burned" & Var2 != "Calories_Burned"
+)
+
+
+
+# ------------------------------------------------------------
+# 7. Erstellung eines Mappings für schönere Variablennamen
+#    Diese Bezeichnungen werden später im Plot verwendet.
+# ------------------------------------------------------------
+
+nice_names <- c(
+  Age = "Age (years)",
+  Weight..kg. = "Weight (kg)",
+  Height..m. = "Height (m)",
+  BMI = "BMI",
+  Fat_Percentage = "Body Fat (%)",
+  Avg_BPM = "Avg. Heart Rate (BPM)",
+  Max_BPM = "Max Heart Rate (BPM)",
+  Resting_BPM = "Resting HR (BPM)",
+  Session_Duration..hours. = "Session Duration (h)",
+  Calories_Burned = "Calories Burned",
+  pct_maxHR = "% Max HR",
+  pct_HRR = "% HRR",
+  lean_mass_kg = "Lean Mass (kg)",
+  expected_burn = "Expected Calories",
+  cal_balance = "Calorie Balance"
+)
+
+
+
+# ------------------------------------------------------------
+# 8. Ersetzen der Variablennamen im gemolten Datensatz
+#    Dadurch erscheinen im Plot nur noch gut lesbare Labels.
+# ------------------------------------------------------------
+
+melted_corr_cal$Var1 <- nice_names[melted_corr_cal$Var1]
+melted_corr_cal$Var2 <- nice_names[melted_corr_cal$Var2]
+
+
+
+# ------------------------------------------------------------
+# 9. Sortierung der Variablen nach Stärke der Korrelation
+#    (absoluter Wert), um den Plot inhaltlich zu strukturieren.
+# ------------------------------------------------------------
+
+melted_corr_cal$Var2 <- factor(
+  melted_corr_cal$Var2,
+  levels = melted_corr_cal$Var2[order(abs(melted_corr_cal$value))]
+)
+
+
+
+# ------------------------------------------------------------
+# 10. Visualisierung der Korrelationen mit ggplot2
+#     Farbskala: Blau = negativ, Rot = positiv
+# ------------------------------------------------------------
+
+library(ggplot2)
+
+ggplot(melted_corr_cal, aes(Var1, Var2, fill = value)) +
+  geom_tile(color = "white", height = 0.8) +
+  geom_text(aes(label = round(value, 2)), size = 3) +
+  scale_fill_gradient2(
+    low = "#2166AC",
+    mid = "white",
+    high = "#F46D43",
+    midpoint = 0,
+    limits = c(-1, 1),
+    name = "Correlation"
+  ) +
+  labs(
+    title = "Correlations with Calories Burned",
+    subtitle = "Variables most strongly associated with energy expenditure"
+  ) +
+  coord_fixed(ratio = 0.4) +
+  theme_minimal(base_size = 14) +
+  theme(
+    axis.text.x = element_text(size = 11),
+    axis.text.y = element_text(size = 11),
+    axis.title = element_blank(),
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5),
+    panel.grid = element_blank()
+  )
+
+
+```
+
+
+
+
+
+
+
+```{r}
+# ------------------------------------------------
+# 1. Create 5-year age bins
+# ------------------------------------------------
+age_breaks <- seq(18, 65, by = 5)
+
+age_labels <- paste(
+  age_breaks[-length(age_breaks)],
+  age_breaks[-1] - 1,
+  sep = "–"
+)
+
+data_clean$Age_group <- cut(
+  data_clean$Age,
+  breaks = age_breaks,
+  labels = age_labels,
+  right = FALSE,
+  include.lowest = TRUE
+)
+
+# ------------------------------------------------
+# 2. Prepare data
+# ------------------------------------------------
+plot_data <- data_clean[, c("Age_group", "Gender", "BMI")]
+plot_data <- na.omit(plot_data)
+
+library(dplyr)
+
+summary_data <- plot_data %>%
+  group_by(Age_group, Gender) %>%
+  summarise(
+    mean_BMI = mean(BMI),
+    se_BMI   = sd(BMI) / sqrt(n()),
+    .groups  = "drop"
+  )
+
+# ------------------------------------------------
+# 3. Plot
+# ------------------------------------------------
+library(ggplot2)
+
+ggplot(summary_data, aes(
+  x = Age_group,
+  y = mean_BMI,
+  fill = Gender
+)) +
+  # Bars (no outlines)
+  geom_col(
+    position = position_dodge(width = 0.8)
+  ) +
+
+
+
+  # Mean value labels
+  geom_text(
+    aes(label = round(mean_BMI, 1)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.4,
+    size = 3
+  ) +
+
+  # Colors
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#F46D43")
+  ) +
+
+  # Labels
+  labs(
+    title = "Average BMI Across Age Groups by Gender",
+    subtitle = "Bars show mean BMI",
+    x = "Age Group",
+    y = "Mean BMI",
+    fill = "Gender"
+  ) +
+
+  # Theme
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+```
+
+
+
+```{r}
+library(dplyr)
+
+data_hiit <- data_clean %>%
+  filter(Workout_Type == "HIIT")
+
+summary_hr_hiit <- data_hiit %>%
+  group_by(Gender) %>%
+  summarise(
+    min_hr    = min(Avg_BPM),
+    q1_hr     = quantile(Avg_BPM, 0.25),
+    median_hr = median(Avg_BPM),
+    q3_hr     = quantile(Avg_BPM, 0.75),
+    max_hr    = max(Avg_BPM),
+    mean_hr   = mean(Avg_BPM),
+    n         = n(),
+    .groups = "drop"
+  )
+
+
+library(ggplot2)
+
+ggplot(data_hiit, aes(
+  x = Gender,
+  y = Avg_BPM,
+  fill = Gender
+)) +
+  geom_boxplot(alpha = 0.6, width = 0.6, outlier.alpha = 0.3) +
+
+
+  # Min
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = min_hr, label = paste0("Min: ", round(min_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Q1
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = q1_hr, label = paste0("Q1: ", round(q1_hr, 1))),
+    vjust = 1.3, size = 3
+  ) +
+
+  # Median
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = median_hr, label = paste0("Median: ", round(median_hr, 1))),
+    vjust = -1.3, size = 3.2
+  ) +
+
+  # Q3
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = q3_hr, label = paste0("Q3: ", round(q3_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # Max
+  geom_text(
+    data = summary_hr_hiit,
+    aes(x = Gender, y = max_hr, label = paste0("Max: ", round(max_hr, 1))),
+    vjust = -1.3, size = 3
+  ) +
+
+  # n
+  geom_text(
+    data = summary_hr_hiit,
+    aes(
+      x = Gender,
+      y = max(data_hiit$Avg_BPM) + 4,
+      label = paste0("trainings = ", n)
+    ),
+    hjust = 1.6,
+    size = 3.5
+  ) +
+
+  scale_fill_manual(
+    values = c("Male" = "#2C7BB6", "Female" = "#F46D43")
+  ) +
+  labs(
+    title = "Average Training Heart Rate by Gender (HIIT Only)",
+    subtitle = "Boxplots with full five-number summary and mean",
+    x = "Gender",
+    y = "Average Heart Rate (BPM)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    legend.position = "none",
+    panel.grid.minor = element_blank()
+  )
+
+
+```
+
+
+
+
+
+
+
+
+
+
+
